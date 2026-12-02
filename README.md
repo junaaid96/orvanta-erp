@@ -67,13 +67,13 @@ switched on with one environment variable.
 
 ## Unique features
 
-1. **AI Copilot on live data** — Spring AI tool calling over read-only ERP tools (stock, sales, receivables, payroll…), streamed into a side panel. Works fully **offline with Ollama**.
+1. **AI Copilot on live data** — Spring AI tool calling over read-only ERP tools (stock, sales, receivables, payroll…), answered in a side panel. Works fully **offline with Ollama**.
 2. **Natural-language report builder** — "top 5 customers by revenue this quarter" → a validated report spec → table + chart + CSV. Falls back to a built-in rule parser when no AI is available.
 3. **Anomaly radar** — z-score outliers per expense category, probable duplicate payments, weekend/after-hours manual postings and unusually large manual journal entries.
 4. **Cash-flow forecast** — rolling weekly projection (8 weeks by default, up to 26) from open invoices adjusted by your historical collection rate, supplier payables by terms and the operating-expense run-rate.
 5. **Smart reorder** — reorder point = daily demand × supplier lead time + safety stock, net of incoming POs, with suggested order quantities and days of cover.
 6. **Tamper-evident audit chain** — every change is appended to a SHA-256 hash chain; one click verifies the whole chain.
-7. **Live notifications (SSE)** — approvals, low stock, large POS sales and anomalies pushed instantly to the right roles.
+7. **Live notifications (SSE)** — PO approvals, low stock, overdue invoices, leave requests/decisions, payroll postings and large POS sales pushed instantly to the right roles.
 8. **Command palette** — jump to any page, record or action from the keyboard.
 9. **Multi-currency display** — read every screen, chart and report in another currency (e.g. USD) while the books stay in BDT.
 10. **Document timelines** — every order/PO/invoice shows its full life-cycle from the audit log.
@@ -131,7 +131,7 @@ flowchart LR
   subgraph Backend["Spring Boot 4.2 · Java 25"]
     Sec[Spring Security 7<br/>JWT + RBAC] --> Ctl[Controllers<br/>DTO records + ProblemDetail]
     Ctl --> Svc[Feature services<br/>inventory · sales · pos · purchasing<br/>accounting · hr · projects · insights]
-    Svc -- "domain events" --> Ev[Event listeners<br/>journal posting · audit chain · notifications]
+    Svc -- "domain events" --> Ev[Event listeners<br/>notifications · alerts]
     Svc --> Repo[Spring Data JPA<br/>entity graphs, no N+1]
     Svc --> AI[AiGateway]
     AI --> Strat{{AiProvider strategy}}
@@ -146,7 +146,7 @@ flowchart LR
 
 **Backend**
 - **Package-by-feature** (`inventory`, `sales`, `pos`, `accounting`, …) with package-private repositories; features talk through services and **domain events**, never through each other's tables.
-- **Domain events** (`SaleDelivered`, `PosSaleCompleted`, `PayrollPosted`, …) drive cross-cutting work: journal posting, audit chain, SSE notifications — keeping services small (**SRP**) and decoupled (**OCP**).
+- **Domain events** (`PurchaseOrderApproved`, `LowStockDetected`, `PayrollPosted`, `PosSaleCompleted`, …) drive cross-cutting work such as SSE notifications — keeping services small (**SRP**) and decoupled (**OCP**).
 - **Strategy pattern for AI** — `AiProvider` implementations (Ollama, OpenAI-compatible, rules) selected by configuration; callers depend on the `AiGateway` abstraction (**DIP**).
 - **DTOs are Java records**; entities never leave the service layer. Errors are RFC 9457 **`ProblemDetail`** responses from one global handler.
 - **No N+1** — `@EntityGraph`/fetch joins on list queries, aggregate reports in SQL `GROUP BY`.
