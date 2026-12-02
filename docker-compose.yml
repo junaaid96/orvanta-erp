@@ -1,0 +1,30 @@
+# Local infrastructure for Orvanta ERP.
+#   docker compose up -d                    -> PostgreSQL 18
+#   docker compose --profile ai up -d       -> + Ollama (then: docker compose exec ollama ollama pull qwen2.5:3b)
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: orvanta
+      POSTGRES_USER: orvanta
+      POSTGRES_PASSWORD: orvanta
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orvanta -d orvanta"]
+      interval: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  pgdata:
+  ollama:

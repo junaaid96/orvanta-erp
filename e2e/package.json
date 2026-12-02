@@ -1,0 +1,13 @@
+{
+  "name": "orvanta-erp-e2e",
+  "private": true,
+  "description": "Browser-driven end-to-end tests and README screenshots for Orvanta ERP",
+  "scripts": {
+    "test": "playwright test",
+    "screenshots": "SCREENSHOTS=1 playwright test tests/screenshots.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "typescript": "~6.0"
+  }
+}

@@ -1,0 +1,12 @@
+app:
+  seed:
+    enabled: false
+  ai:
+    ollama-url: http://127.0.0.1:9
+spring:
+  ai:
+    ollama:
+      base-url: http://127.0.0.1:9
+logging:
+  level:
+    root: WARN

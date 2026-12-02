@@ -1,0 +1,248 @@
+@if (!store.registerId() || !register()) {
+  <!-- 1 · pick a till -->
+  <section class="max-w-4xl mx-auto py-6" data-testid="register-picker">
+    <p class="text-xs font-semibold uppercase tracking-wider text-muted">Point of sale</p>
+    <h1 class="font-display text-3xl font-semibold tracking-tight">Choose a register</h1>
+    <p class="text-muted mt-1">Each outlet sells from its own warehouse, so stock on the till is real inventory.</p>
+    <div class="grid md:grid-cols-2 gap-4 mt-6">
+      @for (o of outletList() ?? []; track o.id) {
+        <div class="card p-5">
+          <p class="font-display text-lg font-semibold">{{ o.name }}</p>
+          <p class="text-xs text-muted">{{ o.address }} · stock from {{ o.warehouseCode }}</p>
+          <div class="mt-4 space-y-2">
+            @for (r of o.registers; track r.id) {
+              <button type="button" class="card card-hover w-full px-4 py-3 flex items-center justify-between text-left" (click)="chooseRegister(r.id)" [attr.data-testid]="'register-' + r.code">
+                <span><span class="font-medium">{{ r.name }}</span> <span class="font-mono text-xs text-muted">{{ r.code }}</span></span>
+                @if (r.openSession; as s) {
+                  <span class="text-xs rounded-lg bg-pos/15 text-pos px-2 py-1">Open · {{ s.cashierName }}</span>
+                } @else {
+                  <span class="text-xs rounded-lg bg-surface-2 px-2 py-1 text-muted">Closed</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+} @else if (sessionLoading()) {
+  <div class="py-24 text-center text-muted">Checking register…</div>
+} @else if (!session()) {
+  <!-- 2 · open the till -->
+  <section class="max-w-md mx-auto py-10">
+    <div class="card p-6 space-y-4" data-testid="open-register">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-muted">{{ register()!.outletName }}</p>
+        <h1 class="font-display text-2xl font-semibold">Open {{ register()!.name }} <span class="font-mono text-base text-muted">{{ register()!.code }}</span></h1>
+        <p class="text-sm text-muted mt-1">Count the float in the drawer to start your shift.</p>
+      </div>
+      <div>
+        <label class="label" for="open-float">Opening float (৳)</label>
+        <input id="open-float" type="number" min="0" step="0.01" class="input h-12 text-lg font-mono" [value]="openingFloat()" (input)="openingFloat.set(+$any($event.target).value)" (keydown.enter)="openSession()" data-testid="open-float" />
+      </div>
+      <div class="flex justify-between">
+        <button type="button" class="btn btn-ghost" (click)="chooseRegister(null)">Switch register</button>
+        <button type="button" class="btn btn-primary h-11" [disabled]="busy()" (click)="openSession()" data-testid="open-session"><app-icon name="lock" [size]="16" />Open register</button>
+      </div>
+    </div>
+  </section>
+} @else if (lockedOut()) {
+  <section class="max-w-md mx-auto py-10">
+    <div class="card p-6 space-y-3">
+      <h1 class="font-display text-xl font-semibold">{{ register()!.code }} is in use</h1>
+      <p class="text-sm text-muted">{{ session()!.cashierName }} has session {{ session()!.number }} open on this till. Pick another register or ask them to close it.</p>
+      <button type="button" class="btn btn-primary" (click)="chooseRegister(null)">Switch register</button>
+    </div>
+  </section>
+} @else {
+  <!-- 3 · selling -->
+  <div class="flex flex-col gap-3 lg:h-[calc(100dvh-7.5rem)]" data-testid="terminal">
+    <header class="card px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="min-w-0">
+        <p class="font-display font-semibold leading-tight">{{ register()!.name }} <span class="font-mono text-xs text-muted">{{ register()!.code }}</span></p>
+        <p class="text-xs text-muted truncate">{{ register()!.outletName }} · {{ session()!.number }} · {{ session()!.cashierName }}</p>
+      </div>
+      <span class="text-xs rounded-lg px-2 py-1" [class]="store.online() ? 'bg-pos/15 text-pos' : 'bg-neg/15 text-neg'" data-testid="online-status">{{ store.online() ? 'Online' : 'Offline' }}</span>
+      @if (store.pending()) {
+        <button type="button" class="chip" (click)="dialog.set('queue')" data-testid="pending-sales"><app-icon name="refresh" [size]="13" />{{ store.pending() }} to sync</button>
+      }
+      <div class="ml-auto flex flex-wrap gap-1.5">
+        <button type="button" class="chip" (click)="showHeld()" data-testid="show-held"><app-icon name="clock" [size]="13" />Parked <kbd class="font-mono text-[10px] opacity-60">F9</kbd></button>
+        <button type="button" class="chip" (click)="dialog.set('cash')" data-testid="cash-move"><app-icon name="coins" [size]="13" />Cash in/out</button>
+        <button type="button" class="chip" (click)="xReport()" data-testid="x-report"><app-icon name="file" [size]="13" />X report</button>
+        <button type="button" class="chip" (click)="startClose()" data-testid="close-register"><app-icon name="lock" [size]="13" />Close register</button>
+        <a class="chip" routerLink="/pos/sales" data-testid="receipts-link"><app-icon name="receipt" [size]="13" />Receipts</a>
+        <button type="button" class="chip" (click)="dialog.set('help')" aria-label="Keyboard shortcuts"><app-icon name="command" [size]="13" /></button>
+        <button type="button" class="chip" (click)="chooseRegister(null)" aria-label="Switch register"><app-icon name="arrows" [size]="13" /></button>
+      </div>
+    </header>
+
+    <div class="grid lg:grid-cols-[1fr_420px] gap-3 min-h-0 flex-1">
+      <!-- products -->
+      <section class="card p-3 flex flex-col min-h-0">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <app-icon name="scan" [size]="16" class="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input #search class="input h-12 pl-9 text-base" placeholder="Scan a barcode or search products…  (F3)" [value]="query()" (input)="query.set($any($event.target).value)" (keydown.enter)="searchEnter($event)" autocomplete="off" data-testid="pos-search" aria-label="Scan or search products" />
+          </div>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto py-2.5">
+          <button type="button" class="chip shrink-0" [class.active]="category() === null" (click)="category.set(null)" data-testid="cat-all">All</button>
+          @for (c of catalogData()?.categories ?? []; track c) {
+            <button type="button" class="chip shrink-0" [class.active]="category() === c" (click)="category.set(c)" [attr.data-testid]="'cat-' + c">{{ c }}</button>
+          }
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 overflow-auto min-h-0 content-start" data-testid="product-grid">
+          @for (t of tiles(); track t.item.id) {
+            <button type="button" class="card card-hover p-3 text-left flex flex-col gap-1 disabled:opacity-40 disabled:cursor-not-allowed" [disabled]="t.left <= 0" (click)="add(t.item)" [attr.data-testid]="'tile-' + t.item.sku">
+              <span class="text-[11px] text-muted font-mono">{{ t.item.sku }}</span>
+              <span class="text-sm font-medium leading-snug line-clamp-2 min-h-[2.5em]">{{ t.item.name }}</span>
+              <span class="flex items-end justify-between mt-auto">
+                <span class="font-semibold">{{ t.item.price | taka }}</span>
+                <span class="text-[11px]" [class]="t.left <= 0 ? 'text-neg' : t.left <= 5 ? 'text-amber-600' : 'text-muted'" [attr.data-testid]="'stock-' + t.item.sku">{{ t.left }} left</span>
+              </span>
+            </button>
+          } @empty {
+            <p class="col-span-full py-10 text-center text-sm text-muted">No products match.</p>
+          }
+        </div>
+      </section>
+
+      <!-- cart -->
+      <section class="card flex flex-col min-h-0" data-testid="cart">
+        <button type="button" class="flex items-center justify-between px-4 py-3 border-b border-line text-left hover:bg-surface-2 rounded-t-2xl" (click)="dialog.set('customer')" data-testid="pick-customer">
+          @if (store.cart().customer; as c) {
+            <span><span class="font-medium" data-testid="cart-customer">{{ c.name }}</span><br /><span class="text-xs text-muted">{{ c.phone || c.code }}</span></span>
+            <span class="text-xs font-semibold rounded-lg bg-accent/15 px-2 py-1" data-testid="customer-points">{{ c.loyaltyPoints }} pts</span>
+          } @else {
+            <span class="text-sm text-muted"><app-icon name="users" [size]="14" /> Walk-in customer · add for loyalty <kbd class="font-mono text-[10px]">F4</kbd></span>
+          }
+        </button>
+        <ul class="flex-1 overflow-auto divide-y divide-line min-h-[160px]" data-testid="cart-lines">
+          @for (row of lines(); track row.index) {
+            <li class="px-4 py-2.5 outline-none focus-visible:ring-2 ring-accent" tabindex="0" [class.bg-surface-2]="store.selected() === row.index" (click)="store.selected.set(row.index)" (keydown.enter)="store.selected.set(row.index)" [attr.data-testid]="'line-' + row.index">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium truncate">{{ row.line.name }}</p>
+                  <p class="text-[11px] text-muted font-mono">{{ row.line.sku }} · VAT {{ row.line.taxRate }}%@if (row.edited) { · <span class="text-amber-600">price edited</span> }</p>
+                </div>
+                <p class="text-sm font-semibold whitespace-nowrap" [attr.data-testid]="'line-total-' + row.index">{{ row.priced.total | taka }}</p>
+              </div>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <button type="button" class="btn-icon size-7" (click)="store.bump(row.index, -1)" aria-label="Decrease quantity">−</button>
+                <input type="number" min="1" class="input h-7 w-14 text-center px-1" [value]="row.line.quantity" (change)="setQty(row.index, $any($event.target).value)" [attr.data-testid]="'line-qty-' + row.index" aria-label="Quantity" />
+                <button type="button" class="btn-icon size-7" (click)="store.bump(row.index, 1)" aria-label="Increase quantity">+</button>
+                <span class="text-xs text-muted ml-1">@</span>
+                <input type="number" min="0" step="0.01" class="input h-7 w-24 px-1.5" [value]="row.line.unitPrice" (change)="setPrice(row.index, $any($event.target).value)" [attr.data-testid]="'line-price-' + row.index" aria-label="Unit price" />
+                <input type="number" min="0" max="100" step="0.5" class="input h-7 w-16 px-1.5" [value]="row.line.discountPct || ''" placeholder="0" (change)="setLineDiscount(row.index, $any($event.target).value)" [attr.data-testid]="'line-disc-' + row.index" aria-label="Line discount percent" />
+                <span class="text-xs text-muted">%</span>
+                <button type="button" class="btn-icon size-7 ml-auto" (click)="store.remove(row.index)" aria-label="Remove line"><app-icon name="x" [size]="14" /></button>
+              </div>
+            </li>
+          } @empty {
+            <li class="py-12 text-center text-sm text-muted">Scan or tap products to start a sale.</li>
+          }
+        </ul>
+
+        <div class="border-t border-line px-4 py-3 space-y-2 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-muted flex-1">Cart discount <kbd class="font-mono text-[10px]">F7</kbd></span>
+            <button type="button" class="chip h-7" (click)="toggleDiscountMode()" data-testid="discount-mode">{{ store.cart().discountMode === 'AMOUNT' ? '৳' : '%' }}</button>
+            <input #discount type="number" min="0" step="0.01" class="input h-8 w-24" [value]="store.cart().discountValue || ''" placeholder="0" (change)="setCartDiscount($any($event.target).value)" data-testid="cart-discount" aria-label="Cart discount" />
+          </div>
+          @if (store.cart().customer && store.cart().customer!.loyaltyPoints > 0) {
+            <div class="flex items-center gap-2">
+              <span class="text-muted flex-1">Redeem points (max {{ maxRedeem() }})</span>
+              <input type="number" min="0" [max]="maxRedeem()" class="input h-8 w-24" [value]="store.cart().redeemPoints || ''" placeholder="0" (change)="setRedeem($any($event.target).value)" data-testid="redeem-points" aria-label="Points to redeem" />
+            </div>
+          }
+          <div class="stat-row"><span class="text-muted">Subtotal</span><span>{{ store.totals().gross | taka }}</span></div>
+          @if (discounts() > 0) {
+            <div class="stat-row"><span class="text-muted">Discounts</span><span class="text-pos" data-testid="cart-discounts">−{{ discounts() | taka }}</span></div>
+          }
+          <div class="stat-row"><span class="text-muted">VAT</span><span data-testid="cart-tax">{{ store.totals().tax | taka }}</span></div>
+          @if (store.totals().error) {
+            <p class="text-neg text-xs">{{ store.totals().error }}</p>
+          }
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-display text-lg font-semibold">Total · {{ store.itemCount() }} items</span>
+            <span class="font-display text-2xl font-semibold" data-testid="cart-total">{{ store.totals().total | taka }}</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-[auto_auto_1fr] gap-2 p-3 border-t border-line">
+          <button type="button" class="btn btn-ghost h-12" (click)="park()" [disabled]="!store.cart().lines.length" data-testid="park"><app-icon name="clock" [size]="15" />Park <kbd class="font-mono text-[10px] opacity-60">F8</kbd></button>
+          <button type="button" class="btn btn-ghost h-12" (click)="clearCart()" [disabled]="!store.cart().lines.length" data-testid="clear-cart" aria-label="Clear cart"><app-icon name="x" [size]="15" /></button>
+          <button type="button" class="btn btn-primary h-12 text-base" (click)="startPay()" [disabled]="!canPay()" data-testid="pay"><app-icon name="wallet" [size]="17" />Pay {{ store.totals().total | taka }} <kbd class="font-mono text-[10px] opacity-70">F2</kbd></button>
+        </div>
+      </section>
+    </div>
+  </div>
+}
+
+@switch (dialog()) {
+  @case ('pay') {
+    <app-pos-payment [total]="store.totals().total" [busy]="busy()" (closed)="dialog.set(null)" (paid)="pay($event)" />
+  }
+  @case ('customer') {
+    <app-pos-customer-dialog (closed)="dialog.set(null)" (picked)="pickCustomer($event)" />
+  }
+  @case ('held') {
+    <app-pos-held-dialog [carts]="held()" (closed)="dialog.set(null)" (resumed)="resume($event)" (discarded)="discardHeld($event)" />
+  }
+  @case ('cash') {
+    <app-pos-cash-dialog (closed)="dialog.set(null)" (saved)="moveCash($event)" />
+  }
+  @case ('close') {
+    <app-pos-close-dialog [expected]="report()!.expectedCash" (closed)="dialog.set(null)" (confirmed)="close($event)" />
+  }
+  @case ('report') {
+    <app-modal [title]="report()!.kind + ' report'" (closed)="dialog.set(null)">
+      <app-pos-session-report [report]="report()!" />
+      <div class="flex justify-end gap-2 mt-4">
+        <button type="button" class="btn btn-ghost" (click)="dialog.set(null)">Close</button>
+        <button type="button" class="btn btn-primary" (click)="print()"><app-icon name="download" [size]="15" />Print</button>
+      </div>
+    </app-modal>
+  }
+  @case ('done') {
+    <app-modal title="Sale complete" (closed)="newSale()">
+      <div data-testid="sale-done">
+        @if (lastReceipt(); as r) {
+          @if (r.change > 0) {
+            <p class="text-center font-display text-2xl font-semibold text-pos mb-3" data-testid="change-due">Change due {{ r.change | taka }}</p>
+          }
+          <app-pos-receipt [receipt]="r" />
+        }
+        <div class="flex justify-end gap-2 mt-4">
+          <button type="button" class="btn btn-ghost" (click)="print()" data-testid="print-receipt"><app-icon name="download" [size]="15" />Print receipt</button>
+          <button type="button" class="btn btn-primary" (click)="newSale()" data-testid="new-sale">New sale</button>
+        </div>
+      </div>
+    </app-modal>
+  }
+  @case ('queue') {
+    <app-modal title="Sales waiting to sync" (closed)="dialog.set(null)">
+      <div class="space-y-2" data-testid="queue-dialog">
+        @for (q of store.queue(); track q.request.clientRef) {
+          <div class="rounded-xl border border-line px-3 py-2 text-sm flex items-center justify-between gap-2">
+            <span>{{ q.label }} · {{ q.total | taka }}@if (q.error) { <br /><span class="text-neg text-xs">{{ q.error }}</span> }</span>
+            @if (q.error) {
+              <button type="button" class="btn btn-ghost h-8" (click)="store.discardQueued(q)">Discard</button>
+            }
+          </div>
+        }
+        <div class="flex justify-end"><button type="button" class="btn btn-primary" (click)="store.sync()" [disabled]="store.syncing()">Sync now</button></div>
+      </div>
+    </app-modal>
+  }
+  @case ('help') {
+    <app-modal title="Keyboard shortcuts" (closed)="dialog.set(null)">
+      <div class="divide-y divide-line">
+        @for (s of shortcuts; track s[0]) {
+          <div class="flex justify-between py-2 text-sm"><kbd class="font-mono rounded bg-surface-2 px-2">{{ s[0] }}</kbd><span>{{ s[1] }}</span></div>
+        }
+        <p class="pt-3 text-xs text-muted">USB / Bluetooth barcode scanners work anywhere on this screen (keyboard-wedge): just scan.</p>
+      </div>
+    </app-modal>
+  }
+}
