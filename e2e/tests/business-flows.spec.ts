@@ -40,7 +40,7 @@ test('order to cash: customer → order → confirm → deliver → invoice → 
   await page.goto('/sales/orders/new');
   await settle(page);
   await selectByText(page, 'so-customer', `E2E Customer ${code}`);
-  await pickInStockProduct(page, 'a');
+  await pickInStockProduct(page, 'OFF-4003'); // plenty of stock in the default (Dhaka) warehouse
   await expect(page.getByTestId('doc-total')).not.toHaveText(/^\D*0(\.00)?$/);
   await page.getByTestId('save-order').click();
   await expect(page).toHaveURL(/\/sales\/orders\/\d+$/);
