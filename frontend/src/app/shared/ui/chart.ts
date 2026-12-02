@@ -113,12 +113,13 @@ export class ChartView {
           : {
               x: {
                 grid: { display: kind === 'hbar', color: grid },
-                ticks: { color: text, callback: kind === 'hbar' ? (v) => fmt(Number(v)) : undefined },
+                // Only override the value axis: an explicit `callback: undefined` would print category indexes instead of labels.
+                ticks: kind === 'hbar' ? { color: text, callback: (v: string | number) => fmt(Number(v)) } : { color: text },
                 border: { display: false },
               },
               y: {
                 grid: { color: grid, display: kind !== 'hbar' },
-                ticks: { color: text, callback: kind === 'hbar' ? undefined : (v) => fmt(Number(v)) },
+                ticks: kind === 'hbar' ? { color: text } : { color: text, callback: (v: string | number) => fmt(Number(v)) },
                 border: { display: false },
               },
             },
