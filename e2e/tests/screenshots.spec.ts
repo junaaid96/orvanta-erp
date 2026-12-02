@@ -64,7 +64,7 @@ test('unique features', async ({ page, problems }) => {
   await panel.getByRole('button', { name: 'Send' }).click();
   await expect(panel.locator('.prose-ai')).toHaveCount(before + 2, { timeout: 200_000 });
   await shot(page, '20-ai-copilot');
-  await page.getByTestId('ai-toggle').click();
+  await panel.getByRole('button', { name: 'Close assistant' }).click();
 
   await page.goto('/ai/reports');
   await settle(page);
@@ -110,9 +110,16 @@ test('point of sale', async ({ page, problems }) => {
   await expect(page.getByTestId('register-picker')).toBeVisible();
   await shot(page, '40-pos-registers');
   await page.getByTestId('register-GUL-01').click();
-  await page.getByTestId('open-float').fill('5000');
-  await page.getByTestId('open-session').click();
+  await expect(page.getByTestId('open-register').or(page.getByTestId('terminal'))).toBeVisible();
+  if (await page.getByTestId('open-register').isVisible()) {
+    await page.getByTestId('open-float').fill('5000');
+    await page.getByTestId('open-session').click();
+  }
   await expect(page.getByTestId('tile-ACC-6001')).toBeVisible();
+  if (await page.getByTestId('clear-cart').isEnabled()) {
+    await page.getByTestId('clear-cart').click();
+    await page.getByTestId('confirm-ok').click();
+  }
   for (const sku of ['ACC-6001', 'OFF-4001', 'OFF-4001', 'ACC-6003', 'PRN-7004']) await page.getByTestId(`tile-${sku}`).click();
   await page.getByTestId('line-disc-1').fill('10');
   await page.getByTestId('line-disc-1').press('Tab');
@@ -132,7 +139,24 @@ test('point of sale', async ({ page, problems }) => {
   await page.getByTestId('pay-complete').click();
   await expect(page.getByTestId('receipt')).toBeVisible();
   await shot(page, '43-pos-receipt');
+  const receiptNo = (await page.getByTestId('receipt-number').innerText()).trim();
   await page.getByTestId('new-sale').click();
+
+  // return one unit against the receipt
+  await page.getByTestId('receipts-link').click();
+  await page.getByTestId('receipt-search').fill(receiptNo);
+  await page.getByTestId('receipt-search').press('Enter');
+  await expect(page).toHaveURL(/\/pos\/sales\/\d+$/);
+  await page.getByTestId('start-refund').click();
+  await page.getByTestId('refund-qty-2').fill('1');
+  await page.getByTestId('refund-reason').fill('Customer changed mind');
+  await shot(page, '47-pos-return');
+  await page.getByTestId('refund-submit').click();
+  await expect(page.getByTestId('refunded-total')).not.toHaveText('৳0.00');
+  await shot(page, '48-pos-refunded-receipt');
+  await page.goto('/pos');
+  await expect(page.getByTestId('terminal')).toBeVisible();
+
   await page.getByTestId('x-report').click();
   await expect(page.getByTestId('session-report')).toBeVisible();
   await shot(page, '44-pos-x-report');
@@ -147,10 +171,5 @@ test('point of sale', async ({ page, problems }) => {
   await login(page, 'manager');
   await open(page, '/pos/reports', '45-pos-reports', true);
   await open(page, '/pos/sales', '46-pos-receipts');
-  await page.goto('/pos/sales');
-  await settle(page);
-  await page.locator('main tbody tr.row-link').filter({ hasText: /Partially|Refunded/i }).first().click();
-  await expect(page.getByTestId('receipt')).toBeVisible();
-  await shot(page, '47-pos-refunded-receipt');
-  await open(page, '/pos/sessions', '48-pos-sessions');
+  await open(page, '/pos/sessions', '49-pos-sessions');
 });

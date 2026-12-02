@@ -112,8 +112,8 @@ All captured by Playwright (`npm run screenshots` in `e2e/`) against the seeded 
 | ![Registers](docs/screenshots/40-pos-registers.png) Choose a register | ![Terminal](docs/screenshots/41-pos-terminal.png) Terminal with cart & loyalty customer |
 | ![Split payment](docs/screenshots/42-pos-split-payment.png) Split payment with change | ![Receipt](docs/screenshots/43-pos-receipt.png) 80 mm receipt with QR |
 | ![X report](docs/screenshots/44-pos-x-report.png) X report | ![POS reports](docs/screenshots/45-pos-reports.png) POS reports |
-| ![Receipts](docs/screenshots/46-pos-receipts.png) Receipts & returns | ![Refund](docs/screenshots/47-pos-refunded-receipt.png) Refunded receipt |
-| ![Sessions](docs/screenshots/48-pos-sessions.png) Register sessions | |
+| ![Receipts](docs/screenshots/46-pos-receipts.png) Receipts & returns | ![Return](docs/screenshots/47-pos-return.png) Return against a receipt |
+| ![Refunded](docs/screenshots/48-pos-refunded-receipt.png) Partially refunded receipt | ![Sessions](docs/screenshots/49-pos-sessions.png) Register sessions |
 
 ## Architecture & design principles
 
