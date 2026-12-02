@@ -172,7 +172,39 @@ flowchart LR
 | Tests | JUnit 5 + embedded PostgreSQL (zonky), Vitest 5, Playwright 1.65 |
 | Tooling | Maven wrapper, Node 22 LTS, ESLint (angular-eslint), Prettier |
 
-## Run locally
+## Run with Docker (one command)
+
+**Prerequisite:** Docker with Compose v2 (Docker Desktop, or Colima + the `docker` / `docker-compose` CLI on macOS).
+
+```bash
+git clone https://github.com/junaaid96/orvanta-erp.git
+cd orvanta-erp
+docker compose up -d --build        # PostgreSQL 18 + Spring Boot API + Angular app (first build takes a few minutes)
+```
+
+Then open **http://localhost:4200** and click a demo-login button (e.g. `admin` / `Orvanta@123`).
+The API is on http://localhost:8080 (health: `/actuator/health`, docs: `/swagger-ui.html`).
+
+| Service | What it is | Port |
+|---|---|---|
+| `frontend` | Angular build served by unprivileged nginx; proxies `/api` to the API (same origin, no CORS) | 4200 |
+| `backend` | Spring Boot 4 / Java 25 JRE, non-root, waits for a healthy database | 8080 |
+| `postgres` | PostgreSQL 18 with a named volume (`pgdata`) | 5434 (host) |
+| `ollama` | Optional local AI, only with `--profile ai` | 11434 |
+
+```bash
+docker compose --profile ai up -d                       # add Ollama (no API key needed)
+docker compose exec ollama ollama pull qwen2.5:3b       # one-time model download
+docker compose ps                                       # services report (healthy) when ready
+docker compose logs -f backend                          # follow the API log
+docker compose down                                     # stop, keep data   (add -v to wipe the database)
+```
+
+Notes: set `TZ=Asia/Dhaka` (or your zone) when running `up` so "today" in business rules such as time logging and payroll matches your
+browser (default is UTC). Ports can be changed with `FRONTEND_PORT`, `BACKEND_PORT` and `POSTGRES_PORT`. To use an Ollama already running on the host,
+set `DOCKER_OLLAMA_URL=http://host.docker.internal:11434`.
+
+## Run locally (without Docker for the app)
 
 **Prerequisites:** JDK 25, Node 22+, PostgreSQL 18 (or Docker), optionally [Ollama](https://ollama.com).
 
@@ -181,12 +213,12 @@ git clone https://github.com/junaaid96/orvanta-erp.git
 cd orvanta-erp
 
 # 1) Database — either Docker…
-docker compose up -d                      # PostgreSQL 18 on :5432 (orvanta/orvanta)
+POSTGRES_PORT=5432 docker compose up -d postgres   # PostgreSQL 18 on :5432 (orvanta/orvanta)
 #    …or a local PostgreSQL:
 #    createuser -P orvanta && createdb -O orvanta orvanta
 
 # 2) Optional local AI (no key needed)
-ollama pull qwen2.5:3b                    # or: docker compose --profile ai up -d
+ollama pull qwen2.5:3b                    # or: docker compose --profile ai up -d ollama
 
 # 3) API  → http://localhost:8080  (migrates + seeds demo data on first start)
 cd backend && ./mvnw spring-boot:run
@@ -257,14 +289,15 @@ orvanta-erp/
 ├── frontend/           Angular SPA (src/app/{core,shared,features})
 ├── e2e/                Playwright tests + screenshot capture
 ├── docs/screenshots/   README gallery
-├── docker-compose.yml  PostgreSQL 18 (+ Ollama profile)
+├── docker-compose.yml  Full stack: PostgreSQL 18 + API + web (+ Ollama profile)
+│                       (backend/Dockerfile, frontend/Dockerfile, frontend/nginx.conf)
 └── .env / .env.example Non-secret defaults
 ```
 
 ## Limitations
 - Single company per installation (multi-company / multi-tenant is not implemented).
 - Card and mobile-wallet payments at the POS are simulated (no payment gateway).
-- `docker-compose.yml` is provided for convenience; the project was developed and verified against a native PostgreSQL 18.
+- The Docker Compose stack was built and smoke-tested end to end (health checks, demo logins, the Playwright suite against `http://localhost:4200`).
 
 ## License
 

@@ -1,25 +1,59 @@
-# Local infrastructure for Orvanta ERP.
-#   docker compose up -d                    -> PostgreSQL 18
+# Orvanta ERP — full stack in containers.
+#   docker compose up -d --build            -> PostgreSQL 18 + Spring Boot API + Angular app   (http://localhost:4200)
 #   docker compose --profile ai up -d       -> + Ollama (then: docker compose exec ollama ollama pull qwen2.5:3b)
+#   docker compose up -d postgres           -> database only, for running backend/frontend natively
+#   docker compose down                     -> stop (data kept in the pgdata volume; add -v to wipe)
+# Settings come from .env (safe defaults); the values under `environment:` adapt them to the container network.
+name: orvanta-erp
+
 services:
   postgres:
     image: postgres:18
+    restart: unless-stopped
     environment:
       POSTGRES_DB: orvanta
       POSTGRES_USER: orvanta
       POSTGRES_PASSWORD: orvanta
     ports:
-      - "5432:5432"
+      # Host port 5434 so it never clashes with a native PostgreSQL on 5432. Override with POSTGRES_PORT.
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U orvanta -d orvanta"]
       interval: 5s
+      timeout: 3s
       retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/orvanta
+      CORS_ORIGINS: http://localhost:4200
+      # Business dates ("today") follow this zone, e.g. TZ=Asia/Dhaka docker compose up -d. Defaults to UTC.
+      TZ: ${TZ:-UTC}
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://ollama:11434}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-4200}:8080"
 
   ollama:
     image: ollama/ollama:latest
     profiles: ["ai"]
+    restart: unless-stopped
     ports:
       - "11434:11434"
     volumes:
