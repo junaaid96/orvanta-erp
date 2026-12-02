@@ -39,13 +39,13 @@ switched on with one environment variable.
 |---|---|
 | **Dashboard** | Revenue, profit, receivables, payables, stock value, sales trend, top products and customers, live activity |
 | **Inventory** | Products & categories, multi-warehouse stock levels, transfers, adjustments, a stock-movement ledger with moving-average cost, low-stock alerts, barcode/QR labels, scan & lookup |
-| **Sales** | Customers, quotations → sales orders → delivery (stock issue) → invoice → payments, credit limits, order timeline, PDF invoices |
+| **Sales** | Customers with credit limits, sales orders → confirm → delivery (stock issue) → invoice → payments, order timeline, PDF invoices, CSV export |
 | **Point of sale** | Fast touch/keyboard till, barcode scanning, outlets & registers tied to warehouses, cash sessions with X/Z reports, split tenders, loyalty, park/resume, 80 mm receipts with QR, returns, offline queue, POS analytics ([details](#point-of-sale)) |
-| **Purchasing** | Suppliers, purchase orders with **multi-level approvals** (amount thresholds), goods receipt (stock in at cost), supplier bills and payments |
-| **Accounting** | Chart of accounts, automatic double-entry journals from every business event, manual journals, expenses, trial balance, P&L, balance sheet, AR/AP ageing, CSV/PDF export |
-| **Multi-currency** | Base currency BDT (৳) with USD/EUR/GBP/INR rates; switch the display currency anywhere |
+| **Purchasing** | Suppliers, purchase orders with **manager approval above a configurable threshold** (approve/reject), partial or full goods receipt (stock in at cost, AP posted), supplier payments |
+| **Accounting** | Chart of accounts, automatic double-entry journals from every business event, manual journals, expenses, trial balance, P&L, balance sheet, CSV export |
+| **Multi-currency** | Base currency BDT (৳) with an FX-rate table in Settings; switch the display currency anywhere |
 | **HR & payroll** | Employees, departments, leave requests & approvals, monthly payroll runs that post salary journals |
-| **Projects** | Projects with tasks, Kanban board, budgets and time/cost tracking |
+| **Projects** | Projects with tasks, Kanban board, budgets and timesheets |
 | **Insights** | Smart reorder, cash-flow forecast, anomaly radar |
 | **AI** | Copilot chat that answers from live ERP data via tool calling; natural-language report builder |
 | **Admin** | Users & roles (RBAC), company settings, **tamper-evident audit trail**, live notifications |
@@ -69,13 +69,13 @@ switched on with one environment variable.
 
 1. **AI Copilot on live data** — Spring AI tool calling over read-only ERP tools (stock, sales, receivables, payroll…), streamed into a side panel. Works fully **offline with Ollama**.
 2. **Natural-language report builder** — "top 5 customers by revenue this quarter" → a validated report spec → table + chart + CSV. Falls back to a built-in rule parser when no AI is available.
-3. **Anomaly radar** — statistical outlier detection (z-score / IQR) on expenses, invoices, stock adjustments and discounts.
-4. **Cash-flow forecast** — 90-day projection from open receivables, payables, payroll and recurring expenses, with a running balance chart.
-5. **Smart reorder** — sales velocity, lead time and safety stock → suggested quantities and one-click draft purchase orders.
+3. **Anomaly radar** — z-score outliers per expense category, probable duplicate payments, weekend/after-hours manual postings and unusually large manual journal entries.
+4. **Cash-flow forecast** — rolling weekly projection (8 weeks by default, up to 26) from open invoices adjusted by your historical collection rate, supplier payables by terms and the operating-expense run-rate.
+5. **Smart reorder** — reorder point = daily demand × supplier lead time + safety stock, net of incoming POs, with suggested order quantities and days of cover.
 6. **Tamper-evident audit chain** — every change is appended to a SHA-256 hash chain; one click verifies the whole chain.
 7. **Live notifications (SSE)** — approvals, low stock, large POS sales and anomalies pushed instantly to the right roles.
 8. **Command palette** — jump to any page, record or action from the keyboard.
-9. **Multi-currency display** — see the whole ERP in USD/EUR/GBP/INR while the books stay in BDT.
+9. **Multi-currency display** — read every screen, chart and report in another currency (e.g. USD) while the books stay in BDT.
 10. **Document timelines** — every order/PO/invoice shows its full life-cycle from the audit log.
 11. **Barcode & QR everywhere** — product labels, scan lookup, receipt QR that reopens the sale.
 12. **Offline-tolerant POS** with automatic sale replay and register over/short accounting.
@@ -167,7 +167,7 @@ flowchart LR
 |---|---|
 | API | Java 25, Spring Boot 4.2.0, Spring Security 7, Spring Data JPA / Hibernate 7, Flyway, Spring AI 2.1.0, OpenPDF, Commons CSV, Lombok |
 | Database | PostgreSQL 18 |
-| Web | Angular 22.3 (zoneless, signals, standalone), TypeScript 6.0, Tailwind CSS 4.3, Chart.js 4.6, angularx-qrcode / JsBarcode |
+| Web | Angular 22.3 (zoneless, signals, standalone), TypeScript 6.0, Tailwind CSS 4.3, Chart.js 4.6, qrcode / JsBarcode |
 | AI | Ollama (`qwen2.5:3b`) by default, or any OpenAI-compatible endpoint (Groq, Gemini) |
 | Tests | JUnit 5 + embedded PostgreSQL (zonky), Vitest 5, Playwright 1.65 |
 | Tooling | Maven wrapper, Node 22 LTS, ESLint (angular-eslint), Prettier |
@@ -212,7 +212,7 @@ The login page has **one-click demo buttons for every role**. All passwords: `Or
 | `warehouse` | Warehouse | Rakib Hasan | Products, stock, receipts, scanning |
 | `cashier` | Cashier | Mitu Akter | POS terminal, receipts & returns only |
 
-Demo data: ~2 years of trading history, 2 warehouses, 24 products, customers, suppliers, POs in every approval state,
+Demo data: six months of trading history, 2 warehouses, 24 products, customers, suppliers, POs in every approval state,
 employees and payroll, projects, and two weeks of POS shifts across 2 outlets / 3 registers.
 
 ## AI setup & API keys
