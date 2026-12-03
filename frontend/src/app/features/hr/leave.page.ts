@@ -148,7 +148,7 @@ export default class LeavePage {
   protected readonly me = this.api.me();
   protected readonly employees = this.api.employeeOptions();
   protected readonly leave = this.api.leave(() => ({ mine: this.view() === 'mine', status: this.status(), page: this.page(), size: PAGE_SIZE }));
-  private readonly pending = this.api.leave(() => ({ status: 'PENDING', size: 1 }));
+  private readonly pending = this.api.leave(() => ({ mine: false, status: 'PENDING', size: 1 }));
   protected readonly pendingCount = computed(() => (this.isManager() && this.pending.hasValue() ? this.pending.value().totalElements : 0));
   protected readonly rows = computed(() => (this.leave.hasValue() ? this.leave.value().content : []));
   protected readonly total = computed(() => (this.leave.hasValue() ? this.leave.value().totalElements : 0));

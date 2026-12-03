@@ -4,14 +4,35 @@ import { expect, login, logout, settle, test, uid } from './fixtures';
 const money = (n: number) => `৳${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (s: string) => Number(s.replace(/[^\d.-]/g, ''));
 
-async function openTill(page: Page, code = 'GUL-01'): Promise<void> {
+async function openTill(page: Page, preferredCode = 'GUL-01'): Promise<void> {
   await page.goto('/pos');
-  const picker = page.getByTestId('register-picker');
   const terminal = page.getByTestId('terminal');
   const open = page.getByTestId('open-register');
-  await expect(picker.or(terminal).or(open)).toBeVisible();
-  if (await picker.isVisible()) await page.getByTestId(`register-${code}`).click();
-  await expect(terminal.or(open)).toBeVisible();
+  const inUse = page.getByTestId('register-in-use');
+  const registers = page.locator('[data-testid^="register-"]');
+  // The picker shell is visible while outlets load; if localStorage already has a till id the
+  // shell is then replaced by the session/terminal. Wait for a *real* state, not the empty shell.
+  await expect(terminal.or(open).or(inUse).or(registers.first())).toBeVisible();
+  if (await inUse.isVisible()) {
+    await page.getByRole('button', { name: 'Switch register' }).click();
+    await expect(registers.first()).toBeVisible();
+  }
+  if (await registers.first().isVisible() && !(await terminal.isVisible()) && !(await open.isVisible())) {
+    const preferred = page.getByTestId(`register-${preferredCode}`);
+    const closed = page.locator('[data-testid^="register-"]').filter({ hasText: /Closed/ }).first();
+    if (await preferred.isVisible()) await preferred.click();
+    else if (await closed.isVisible()) await closed.click();
+    else await registers.first().click();
+  }
+  await expect(terminal.or(open).or(inUse)).toBeVisible();
+  if (await inUse.isVisible()) {
+    // Preferred till is someone else's open shift — switch and take a free one.
+    await page.getByRole('button', { name: 'Switch register' }).click();
+    await expect(registers.first()).toBeVisible();
+    const closed = page.locator('[data-testid^="register-"]').filter({ hasText: /Closed/ }).first();
+    await (await closed.isVisible() ? closed : registers.first()).click();
+    await expect(terminal.or(open)).toBeVisible();
+  }
   if (await open.isVisible()) {
     await page.getByTestId('open-float').fill('5000');
     await page.getByTestId('open-session').click();

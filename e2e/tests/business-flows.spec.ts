@@ -5,9 +5,20 @@ async function pickInStockProduct(page: Page, term: string): Promise<void> {
   const picker = page.getByTestId('product-picker');
   await picker.click();
   await picker.fill(term);
-  const option = page.locator('li button').filter({ hasText: /· [1-9]\d* \w+ on hand/ }).first();
+  // Wait for the *filtered* hit — the picker preloads an unfiltered list, and the first in-stock
+  // row there is often a different SKU at a warehouse that has none of it.
+  const option = page
+    .locator('li button')
+    .filter({ hasText: term })
+    .filter({ hasText: /· [1-9]\d* \w+ on hand/ })
+    .first();
   await expect(option).toBeVisible();
   await option.dispatchEvent('mousedown');
+}
+
+/** The form defaults to the first warehouse by code (CTG-PORT), which holds little stock. */
+async function selectWarehouse(page: Page, code: string): Promise<void> {
+  await selectByText(page, 'so-warehouse', code);
 }
 
 async function selectByText(page: Page, testId: string, text: string): Promise<void> {
@@ -40,7 +51,8 @@ test('order to cash: customer → order → confirm → deliver → invoice → 
   await page.goto('/sales/orders/new');
   await settle(page);
   await selectByText(page, 'so-customer', `E2E Customer ${code}`);
-  await pickInStockProduct(page, 'OFF-4003'); // plenty of stock in the default (Dhaka) warehouse
+  await selectWarehouse(page, 'DHK-MAIN'); // main warehouse; form default is CTG-PORT (first by code)
+  await pickInStockProduct(page, 'OFF-4003'); // plenty of stock in Dhaka
   await expect(page.getByTestId('doc-total')).not.toHaveText(/^\D*0(\.00)?$/);
   await page.getByTestId('save-order').click();
   await expect(page).toHaveURL(/\/sales\/orders\/\d+$/);

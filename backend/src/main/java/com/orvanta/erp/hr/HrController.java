@@ -88,9 +88,11 @@ class HrController {
     }
 
     @GetMapping("/leave")
-    PageResponse<LeaveView> leave(@RequestParam(required = false) Long employeeId, @RequestParam(required = false) LeaveStatus status,
-                                  @RequestParam(defaultValue = "false") boolean mine,
-                                  @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+    PageResponse<LeaveView> leave(@RequestParam(name = "employeeId", required = false) Long employeeId,
+                                  @RequestParam(name = "status", required = false) LeaveStatus status,
+                                  @RequestParam(name = "mine", defaultValue = "false") boolean mine,
+                                  @RequestParam(name = "page", defaultValue = "0") int page,
+                                  @RequestParam(name = "size", defaultValue = "25") int size) {
         return leave.search(employeeId, status, mine, page, size);
     }
 

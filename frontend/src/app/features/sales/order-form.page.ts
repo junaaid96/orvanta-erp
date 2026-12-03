@@ -36,7 +36,7 @@ import { today } from '../../shared/util/format';
         </div>
         <div>
           <label class="label" for="so-wh">Ship from</label>
-          <select id="so-wh" class="input" formControlName="warehouseId">
+          <select id="so-wh" class="input" formControlName="warehouseId" data-testid="so-warehouse">
             @for (w of warehouses.value(); track w.id) {
               <option [ngValue]="w.id">{{ w.code }} · {{ w.name }}</option>
             }
